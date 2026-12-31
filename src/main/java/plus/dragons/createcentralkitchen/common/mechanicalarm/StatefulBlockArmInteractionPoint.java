@@ -25,6 +25,7 @@ import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -53,6 +54,8 @@ public abstract class StatefulBlockArmInteractionPoint extends ArmInteractionPoi
         if (!apply(transaction.nextState()))
             return stack;
         playSound(transaction.sound());
+        if (!transaction.overflow().isEmpty())
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), transaction.overflow().copy());
         return transaction.remainder().copy();
     }
 
@@ -76,7 +79,11 @@ public abstract class StatefulBlockArmInteractionPoint extends ArmInteractionPoi
     protected abstract @Nullable Extraction planExtraction(BlockState state);
 
     protected static Insertion insertion(ItemStack remainder, BlockState nextState, SoundEvent sound) {
-        return new Insertion(remainder, nextState, sound);
+        return new Insertion(remainder, nextState, sound, ItemStack.EMPTY);
+    }
+
+    protected static Insertion insertion(ItemStack remainder, BlockState nextState, SoundEvent sound, ItemStack overflow) {
+        return new Insertion(remainder, nextState, sound, overflow);
     }
 
     protected static Extraction extraction(ItemStack extracted, @Nullable BlockState nextState, SoundEvent sound) {
@@ -114,7 +121,7 @@ public abstract class StatefulBlockArmInteractionPoint extends ArmInteractionPoi
         return Vec3.upFromBottomCenterOf(pos, 0.5F);
     }
 
-    protected record Insertion(ItemStack remainder, BlockState nextState, SoundEvent sound) {}
+    protected record Insertion(ItemStack remainder, BlockState nextState, SoundEvent sound, ItemStack overflow) {}
 
     protected record Extraction(ItemStack extracted, @Nullable BlockState nextState, SoundEvent sound) {}
 }

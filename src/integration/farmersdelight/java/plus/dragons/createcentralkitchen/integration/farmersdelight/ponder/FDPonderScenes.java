@@ -47,6 +47,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.data.loading.DatagenModLoader;
 import plus.dragons.createcentralkitchen.common.CCKCommon;
+import plus.dragons.createcentralkitchen.integration.farmersdelight.registry.FDArmInteractionPointTypes;
 import vectorwing.farmersdelight.common.block.FeastBlock;
 import vectorwing.farmersdelight.common.block.PieBlock;
 import vectorwing.farmersdelight.common.block.entity.CuttingBoardBlockEntity;
@@ -202,6 +203,12 @@ public class FDPonderScenes {
         var pie = util.select().position(2, 1, 0);
         var piePos = util.grid().at(2, 1, 0);
 
+        scene.world().modifyBlockEntityNBT(arm2, ArmBlockEntity.class, nbt -> setArmPoints(
+                nbt,
+                new ArmPoint(DEPOT_ARM_POINT, new BlockPos(1, 0, 0), "TAKE"),
+                new ArmPoint(FDArmInteractionPointTypes.PORTIONABLE_FOOD.getId(), new BlockPos(-1, 0, 2), "DEPOSIT"),
+                new ArmPoint(DEPOT_ARM_POINT, new BlockPos(-3, 0, 0), "DEPOSIT")));
+
         scene.world().showSection(feast.add(pie).add(output), Direction.DOWN);
         scene.world().setKineticSpeed(arm, 64);
         scene.overlay().showText(90)
@@ -266,20 +273,21 @@ public class FDPonderScenes {
                 .independent()
                 .attachKeyFrame()
                 .placeNearTarget();
-        scene.overlay().showOutline(PonderPalette.INPUT, input, input.add(feast), 50);
-        scene.overlay().showOutline(PonderPalette.OUTPUT, output, output, 50);
+        scene.overlay().showOutline(PonderPalette.INPUT, input, input, 50);
+        scene.overlay().showOutline(PonderPalette.OUTPUT, feast, feast, 50);
         scene.idle(30);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_INPUT, ItemStack.EMPTY, 1);
+        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_INPUT, ItemStack.EMPTY, 0);
         scene.idle(24);
         scene.world().modifyBlockEntity(inputPos, DepotBlockEntity.class, be -> be.setHeldItem(ItemStack.EMPTY));
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_INPUTS, roastChickenBlock, -1);
+        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_OUTPUTS, roastChickenBlock, -1);
         scene.idle(20);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_INPUT, roastChickenBlock, 0);
+        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_OUTPUT, roastChickenBlock, 0);
         scene.idle(24);
         scene.world().modifyBlock(feastPos, state -> state.setValue(FeastBlock.SERVINGS, 4), false);
         scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_OUTPUTS, roastChicken, -1);
         scene.idle(20);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_OUTPUT, roastChicken, 0);
+        scene.overlay().showOutline(PonderPalette.OUTPUT, output, output, 40);
+        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_OUTPUT, roastChicken, 1);
         scene.idle(24);
         scene.world().modifyBlockEntity(outputPos, DepotBlockEntity.class, be -> be.setHeldItem(roastChicken));
         scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_INPUTS, ItemStack.EMPTY, -1);

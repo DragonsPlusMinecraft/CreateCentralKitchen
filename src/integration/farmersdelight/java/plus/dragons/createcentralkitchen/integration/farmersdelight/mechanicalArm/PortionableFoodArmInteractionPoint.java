@@ -21,6 +21,7 @@ package plus.dragons.createcentralkitchen.integration.farmersdelight.mechanicalA
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPoint;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -38,26 +39,40 @@ public class PortionableFoodArmInteractionPoint extends StatefulBlockArmInteract
 
     @Override
     protected @Nullable Insertion planInsertion(BlockState state, ItemStack stack) {
-        if (stack.getCount() != 1 || !(stack.getItem() instanceof BlockItem blockItem) || blockItem.getBlock() != state.getBlock())
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem) || blockItem.getBlock() != state.getBlock())
             return null;
         if (state.getBlock() instanceof FeastBlock feast) {
             var servings = feast.getServingsProperty();
             if (!state.hasProperty(servings) || state.getValue(servings) != 1)
                 return null;
+            var serving = feast.getServingItem(state).copy();
+            if (serving.isEmpty())
+                return null;
             var replacement = copySharedProperties(state, feast.defaultBlockState(), servings);
             if (!replacement.canSurvive(level, pos))
                 return null;
-            return insertion(feast.getServingItem(state).copy(), replacement, ModSounds.BLOCK_FOOD_TAKE_PORTION.get());
+            return replaceWithServing(stack, serving, replacement, ModSounds.BLOCK_FOOD_TAKE_PORTION.get());
         }
         if (state.getBlock() instanceof PieBlock pie) {
             if (!state.hasProperty(PieBlock.BITES) || state.getValue(PieBlock.BITES) != pie.getMaxBites() - 1)
                 return null;
+            var serving = pie.getPieSliceItem().copy();
+            if (serving.isEmpty())
+                return null;
             var replacement = copySharedProperties(state, pie.defaultBlockState(), PieBlock.BITES);
             if (!replacement.canSurvive(level, pos))
                 return null;
-            return insertion(pie.getPieSliceItem().copy(), replacement, ModSounds.BLOCK_FOOD_SLICE.get());
+            return replaceWithServing(stack, serving, replacement, ModSounds.BLOCK_FOOD_SLICE.get());
         }
         return null;
+    }
+
+    private static Insertion replaceWithServing(ItemStack stack, ItemStack serving, BlockState replacement, SoundEvent sound) {
+        if (stack.getCount() == 1)
+            return insertion(serving, replacement, sound);
+        var remainder = stack.copy();
+        remainder.shrink(1);
+        return insertion(remainder, replacement, sound, serving);
     }
 
     @Override
