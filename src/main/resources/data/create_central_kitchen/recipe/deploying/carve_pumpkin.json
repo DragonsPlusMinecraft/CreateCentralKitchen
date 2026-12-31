@@ -1,0 +1,21 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    {
+      "item": "minecraft:pumpkin"
+    },
+    {
+      "item": "minecraft:shears"
+    }
+  ],
+  "keep_held_item": false,
+  "results": [
+    {
+      "id": "minecraft:carved_pumpkin"
+    },
+    {
+      "id": "minecraft:pumpkin_seeds",
+      "count": 4
+    }
+  ]
+}
