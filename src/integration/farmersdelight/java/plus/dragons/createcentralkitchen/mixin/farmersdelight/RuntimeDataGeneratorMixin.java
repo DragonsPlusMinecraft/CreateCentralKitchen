@@ -34,11 +34,13 @@ import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
 import net.createmod.catnip.codecs.CatnipCodecUtils;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.Recipe;
 import net.neoforged.neoforge.common.conditions.WithConditions;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import plus.dragons.createcentralkitchen.config.CCKConfig;
 import plus.dragons.createcentralkitchen.integration.ModIntegration;
@@ -60,12 +62,32 @@ public class RuntimeDataGeneratorMixin {
                 var recipe = new StandardProcessingRecipe.Builder<>(CuttingRecipe::new, id)
                         .require(BuiltInRegistries.ITEM.get(unstripped))
                         .output(BuiltInRegistries.ITEM.get(stripped))
-                        .output(type.contains("block") ? ModItems.STRAW.get() : ModItems.TREE_BARK.get())
+                        .output(type.contains("block") ? ModItems.STRAW.get() : strippingBark(unstripped))
                         .duration(50)
                         .build();
                 var serialized = CatnipCodecUtils.encode(Recipe.CONDITIONAL_CODEC, JsonOps.INSTANCE, Optional.of(new WithConditions<>(recipe)));
                 serialized.ifPresent(r -> JSON_FILES.put(id.withPrefix("recipe/"), r));
             }
         } else original.call(unstripped, stripped);
+    }
+
+    @Unique
+    private static Item strippingBark(ResourceLocation wood) {
+        // Special-case ars_nouveau Archwood so saws match Ars Delight's cutting board recipes.
+        // Each color maps to its own bark item, such as arsdelight:blazing_bark for red Archwood.
+        if (!wood.getNamespace().equals("ars_nouveau"))
+            return ModItems.TREE_BARK.get();
+
+        String bark = switch (wood.getPath()) {
+            case "red_archwood_log", "red_archwood_wood" -> "blazing_bark";
+            case "blue_archwood_log", "blue_archwood_wood" -> "cascading_bark";
+            case "green_archwood_log", "green_archwood_wood" -> "flourishing_bark";
+            case "purple_archwood_log", "purple_archwood_wood" -> "vexing_bark";
+            default -> null;
+        };
+        if (bark == null)
+            return ModItems.TREE_BARK.get();
+        return BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath("arsdelight", bark))
+                .orElse(ModItems.TREE_BARK.get());
     }
 }
