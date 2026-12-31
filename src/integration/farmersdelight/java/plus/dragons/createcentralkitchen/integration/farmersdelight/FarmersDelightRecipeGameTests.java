@@ -23,25 +23,34 @@ import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.Create;
 import com.simibubi.create.api.boiler.BoilerHeater;
 import com.simibubi.create.content.kinetics.deployer.BeltDeployerCallbacks;
+import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPoint;
 import com.simibubi.create.content.logistics.box.PackageItem;
+import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
+import com.simibubi.create.content.logistics.funnel.FunnelBlock;
 import com.simibubi.create.content.logistics.packager.PackagerBlock;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import plus.dragons.createcentralkitchen.common.CCKCommon;
 import plus.dragons.createcentralkitchen.integration.farmersdelight.recipe.CuttingBoardDeployerRecipe;
 import plus.dragons.createcentralkitchen.integration.farmersdelight.recipe.CuttingBoardRecipeConverters;
+import vectorwing.farmersdelight.common.block.PieBlock;
 import vectorwing.farmersdelight.common.block.entity.CookingPotBlockEntity;
 import vectorwing.farmersdelight.common.registry.ModBlocks;
 import vectorwing.farmersdelight.common.registry.ModItems;
@@ -52,6 +61,55 @@ import vectorwing.farmersdelight.common.tag.ModTags;
 @PrefixGameTestTemplate(false)
 public class FarmersDelightRecipeGameTests {
     private static final int SAWING_DURATION = 50;
+
+    @GameTest(templateNamespace = Create.ID, template = "gametest/items/arm_purgatory", timeoutTicks = 1600)
+    public static void armsServeAndRestockPies(GameTestHelper helper) {
+        var supply = new BlockPos(1, 2, 1);
+        var firstPie = new BlockPos(2, 2, 1);
+        var secondPie = new BlockPos(1, 2, 2);
+        var pies = List.of(firstPie, secondPie);
+        var output = new BlockPos(3, 2, 1);
+        var funnel = output.south();
+        var input = (DepotBlockEntity) helper.getBlockEntity(supply);
+        input.setHeldItem(new ItemStack(ModItems.APPLE_PIE.get(), 2));
+        var lastSlice = ModBlocks.APPLE_PIE.get().defaultBlockState().setValue(PieBlock.BITES, 3);
+        for (var pie : pies)
+            helper.setBlock(pie, lastSlice);
+        helper.setBlock(output, Blocks.BARREL);
+        helper.setBlock(funnel, AllBlocks.BRASS_FUNNEL.getDefaultState()
+                .setValue(FunnelBlock.FACING, Direction.SOUTH)
+                .setValue(FunnelBlock.EXTRACTING, false));
+        BlockEntityBehaviour.get(helper.getLevel(), helper.absolutePos(funnel), FilteringBehaviour.TYPE)
+                .setFilter(new ItemStack(ModItems.APPLE_PIE_SLICE.get()));
+
+        configureArm(helper, new BlockPos(1, 2, 3), List.of(supply), List.of(firstPie, secondPie, funnel));
+        configureArm(helper, new BlockPos(3, 2, 3), pies, List.of(funnel));
+        helper.pullLever(new BlockPos(2, 3, 2));
+
+        var barrel = (BarrelBlockEntity) helper.getBlockEntity(output);
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(barrel.countItem(ModItems.APPLE_PIE_SLICE.get()), 8, "Slices delivered after replacing both pies");
+            helper.assertTrue(input.getHeldItem().isEmpty(), "Both replacements must be used");
+            for (var pie : pies)
+                helper.assertValueEqual(helper.getBlockState(pie).getValue(PieBlock.BITES), 3, "Bites taken from the pie at " + pie);
+        });
+    }
+
+    private static void configureArm(GameTestHelper helper, BlockPos armPos, List<BlockPos> inputs, List<BlockPos> outputs) {
+        var arm = helper.getBlockEntity(armPos);
+        var registries = helper.getLevel().registryAccess();
+        var data = arm.saveWithoutMetadata(registries);
+        var points = new ListTag();
+        Stream.concat(inputs.stream(), outputs.stream()).forEach(position -> {
+            var point = ArmInteractionPoint.create(helper.getLevel(), helper.absolutePos(position), helper.getBlockState(position));
+            helper.assertTrue(point != null, "Missing arm interaction point at " + position);
+            if (inputs.contains(position))
+                point.cycleMode();
+            points.add(point.serialize(arm.getBlockPos()));
+        });
+        data.put("InteractionPoints", points);
+        arm.loadWithComponents(data, registries);
+    }
 
     @GameTest(templateNamespace = Create.ID, template = "gametest/processing/iron_compacting")
     public static void convertedCuttingBoardRecipesHaveSawingDuration(GameTestHelper helper) {

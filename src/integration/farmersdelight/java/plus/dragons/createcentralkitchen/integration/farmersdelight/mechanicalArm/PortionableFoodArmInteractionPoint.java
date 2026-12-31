@@ -18,15 +18,19 @@
 
 package plus.dragons.createcentralkitchen.integration.farmersdelight.mechanicalArm;
 
+import com.simibubi.create.content.kinetics.mechanicalArm.ArmBlockEntity;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPoint;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import plus.dragons.createcentralkitchen.common.mechanicalarm.StatefulBlockArmInteractionPoint;
+import plus.dragons.createcentralkitchen.integration.farmersdelight.registry.FDArmInteractionPointTypes;
 import vectorwing.farmersdelight.common.block.FeastBlock;
 import vectorwing.farmersdelight.common.block.PieBlock;
 import vectorwing.farmersdelight.common.registry.ModSounds;
@@ -34,6 +38,39 @@ import vectorwing.farmersdelight.common.registry.ModSounds;
 public class PortionableFoodArmInteractionPoint extends StatefulBlockArmInteractionPoint {
     public PortionableFoodArmInteractionPoint(ArmInteractionPointType type, Level level, BlockPos pos, BlockState state) {
         super(type, level, pos, state);
+    }
+
+    @Override
+    protected ItemStack simulatePartialInsertion(ArmBlockEntity arm, BlockState state, ItemStack stack) {
+        if (!stack.is(state.getBlock().asItem()))
+            return stack;
+        var single = stack.copyWithCount(1);
+        if (planInsertion(state, single) == null || (arm != null && hasLaterExchange(arm, single)))
+            return stack;
+        // Returning a serving here would tell Create it can pick up the entire supply stack.
+        return stack.copyWithCount(stack.getCount() - 1);
+    }
+
+    private boolean hasLaterExchange(ArmBlockEntity arm, ItemStack single) {
+        // Create sums capacity across outputs. Only the last eligible point should count the replacement
+        // during pickup. Once the arm holds one item, Create is free to choose any matching destination.
+        var data = new CompoundTag();
+        arm.writeInteractionPoints(data);
+        var points = data.getList("InteractionPoints", Tag.TAG_COMPOUND);
+        var foodType = FDArmInteractionPointTypes.PORTIONABLE_FOOD.getId().toString();
+        for (int i = points.size() - 1; i >= 0; i--) {
+            var entry = points.getCompound(i);
+            if (!foodType.equals(entry.getString("Type")))
+                continue;
+            var point = ArmInteractionPoint.deserialize(entry, level, arm.getBlockPos());
+            if (!(point instanceof PortionableFoodArmInteractionPoint food) || food.getMode() != Mode.DEPOSIT)
+                continue;
+            if (food.pos.equals(pos))
+                break;
+            if (food.planInsertion(level.getBlockState(food.pos), single) != null)
+                return true;
+        }
+        return false;
     }
 
     @Override

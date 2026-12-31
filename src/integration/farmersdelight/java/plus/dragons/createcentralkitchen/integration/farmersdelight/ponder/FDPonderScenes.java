@@ -25,6 +25,7 @@ import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelPosition;
+import com.simibubi.create.content.logistics.funnel.FunnelBlockEntity;
 import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
 import com.simibubi.create.infrastructure.ponder.scenes.highLogistics.PonderHilo;
 import java.util.List;
@@ -191,19 +192,20 @@ public class FDPonderScenes {
 
         var armPos = util.grid().at(1, 1, 2);
         var arm = util.select().position(1, 1, 2);
-        var armPos2 = util.grid().at(3, 1, 2);
-        var arm2 = util.select().position(3, 1, 2);
+        var refillArmPos = util.grid().at(3, 1, 2);
+        var refillArm = util.select().position(refillArmPos);
         var input = util.select().position(4, 1, 2);
         var inputPos = util.grid().at(4, 1, 2);
         var output = util.select().position(0, 1, 2);
         var outputPos = util.grid().at(0, 1, 2);
+        var funnelPos = outputPos.north();
+        var funnel = util.select().position(funnelPos);
         var feast = util.select().position(2, 1, 4);
         var feastPos = util.grid().at(2, 1, 4);
         var pie = util.select().position(2, 1, 0);
         var piePos = util.grid().at(2, 1, 0);
 
         scene.world().showSection(feast.add(pie).add(output), Direction.DOWN);
-        scene.world().setKineticSpeed(arm, 64);
         scene.overlay().showText(90)
                 .text("Mechanical Arms can take servings from feasts and slices from pies")
                 .independent()
@@ -254,35 +256,54 @@ public class FDPonderScenes {
         scene.idle(65);
 
         scene.rotateCameraY(-180);
-        scene.world().hideSection(arm.add(pie), Direction.UP);
-        scene.world().showSection(input.add(arm2), Direction.DOWN);
+        scene.world().hideSection(pie, Direction.UP);
+        scene.world().showSection(input.add(refillArm), Direction.DOWN);
         scene.idle(10);
-        scene.world().setKineticSpeed(arm2, -64);
-        scene.idle(10);
+        scene.world().setKineticSpeed(refillArm, -64);
         var roastChickenBlock = ModItems.ROAST_CHICKEN_BLOCK.get().getDefaultInstance();
         scene.world().modifyBlockEntity(inputPos, DepotBlockEntity.class, be -> be.setHeldItem(roastChickenBlock));
-        scene.overlay().showText(70)
-                .text("A fresh whole food can replace it and return the last serving")
-                .independent()
+        scene.overlay().showText(85)
+                .text("A second Mechanical Arm can swap a matching whole feast for the last serving")
+                .pointAt(util.vector().centerOf(refillArmPos))
                 .attachKeyFrame()
                 .placeNearTarget();
-        scene.overlay().showOutline(PonderPalette.INPUT, input, input.add(feast), 50);
-        scene.overlay().showOutline(PonderPalette.OUTPUT, output, output, 50);
-        scene.idle(30);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_INPUT, ItemStack.EMPTY, 1);
+        scene.idle(90);
+
+        scene.world().showSection(funnel, Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(100)
+                .text("Set the supply Depot as its input and the feast and Brass Funnel as its outputs")
+                .independent()
+                .placeNearTarget();
+        scene.overlay().showOutline(PonderPalette.INPUT, input, input, 90);
+        scene.overlay().showOutline(PonderPalette.OUTPUT, feast, feast.add(funnel), 90);
+        scene.idle(105);
+
+        scene.overlay().showControls(util.vector().topOf(funnelPos), Pointing.DOWN, 35).rightClick().withItem(roastChicken);
+        scene.idle(15);
+        scene.world().setFilterData(funnel, FunnelBlockEntity.class, roastChicken);
+        scene.idle(25);
+        scene.overlay().showText(75)
+                .text("Filter the Funnel to accept only individual servings")
+                .pointAt(util.vector().centerOf(funnelPos))
+                .placeNearTarget();
+        scene.idle(40);
+
+        scene.world().instructArm(refillArmPos, ArmBlockEntity.Phase.MOVE_TO_INPUT, ItemStack.EMPTY, 0);
         scene.idle(24);
         scene.world().modifyBlockEntity(inputPos, DepotBlockEntity.class, be -> be.setHeldItem(ItemStack.EMPTY));
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_INPUTS, roastChickenBlock, -1);
+        scene.world().instructArm(refillArmPos, ArmBlockEntity.Phase.SEARCH_OUTPUTS, roastChickenBlock, -1);
         scene.idle(20);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_INPUT, roastChickenBlock, 0);
+        scene.world().instructArm(refillArmPos, ArmBlockEntity.Phase.MOVE_TO_OUTPUT, roastChickenBlock, 0);
         scene.idle(24);
         scene.world().modifyBlock(feastPos, state -> state.setValue(FeastBlock.SERVINGS, 4), false);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_OUTPUTS, roastChicken, -1);
+        scene.world().instructArm(refillArmPos, ArmBlockEntity.Phase.SEARCH_OUTPUTS, roastChicken, -1);
         scene.idle(20);
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.MOVE_TO_OUTPUT, roastChicken, 0);
+        scene.world().instructArm(refillArmPos, ArmBlockEntity.Phase.MOVE_TO_OUTPUT, roastChicken, 1);
         scene.idle(24);
+        scene.world().flapFunnel(funnelPos, false);
         scene.world().modifyBlockEntity(outputPos, DepotBlockEntity.class, be -> be.setHeldItem(roastChicken));
-        scene.world().instructArm(armPos2, ArmBlockEntity.Phase.SEARCH_INPUTS, ItemStack.EMPTY, -1);
+        scene.world().instructArm(refillArmPos, ArmBlockEntity.Phase.SEARCH_INPUTS, ItemStack.EMPTY, -1);
         scene.idle(20);
     }
 

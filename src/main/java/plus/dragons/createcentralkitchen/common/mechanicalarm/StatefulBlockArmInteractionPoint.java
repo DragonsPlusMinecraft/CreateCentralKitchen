@@ -45,9 +45,10 @@ public abstract class StatefulBlockArmInteractionPoint extends ArmInteractionPoi
 
     @Override
     public final ItemStack insert(ArmBlockEntity armBlockEntity, ItemStack stack, boolean simulate) {
-        var transaction = planInsertion(level.getBlockState(pos), stack);
+        var state = level.getBlockState(pos);
+        var transaction = planInsertion(state, stack);
         if (transaction == null)
-            return stack;
+            return simulate && stack.getCount() > 1 ? simulatePartialInsertion(armBlockEntity, state, stack) : stack;
         if (simulate)
             return transaction.remainder().copy();
         if (!apply(transaction.nextState()))
@@ -72,6 +73,10 @@ public abstract class StatefulBlockArmInteractionPoint extends ArmInteractionPoi
     }
 
     protected abstract @Nullable Insertion planInsertion(BlockState state, ItemStack stack);
+
+    protected ItemStack simulatePartialInsertion(ArmBlockEntity arm, BlockState state, ItemStack stack) {
+        return stack;
+    }
 
     protected abstract @Nullable Extraction planExtraction(BlockState state);
 
